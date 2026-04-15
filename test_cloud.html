@@ -1,0 +1,705 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AGCL Consumer Management | Cloud Sync (Firebase)</title>
+    <!-- Firebase SDKs (compat version for simplicity) -->
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #0a2b1e 0%, #1a472a 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        .container { max-width: 1600px; margin: 0 auto; }
+        .header {
+            background: linear-gradient(135deg, #003d1f 0%, #1a5c3a 100%);
+            border-radius: 15px;
+            padding: 20px 30px;
+            margin-bottom: 25px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+            border: 1px solid rgba(255,255,255,0.1);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 20px;
+        }
+        .logo-section { display: flex; align-items: center; gap: 15px; }
+        .logo {
+            width: 60px; height: 60px; background: #ff9933; border-radius: 50%;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 30px; font-weight: bold; color: #003d1f;
+            box-shadow: 0 0 20px rgba(255,153,51,0.3);
+        }
+        .logo-text h1 { color: #ff9933; font-size: 22px; margin-bottom: 5px; }
+        .logo-text p { color: #a0d6b0; font-size: 12px; }
+        .action-buttons { display: flex; gap: 15px; flex-wrap: wrap; }
+        .btn {
+            padding: 10px 20px; border: none; border-radius: 8px;
+            cursor: pointer; font-weight: bold; transition: all 0.3s; font-size: 14px;
+        }
+        .btn-primary { background: #ff9933; color: #003d1f; }
+        .btn-primary:hover { background: #ff7700; transform: translateY(-2px); }
+        .btn-danger { background: #dc3545; color: white; }
+        .btn-danger:hover { background: #c82333; }
+        .btn-warning { background: #ffc107; color: #333; }
+        .btn-warning:hover { background: #e0a800; }
+        .btn-success { background: #28a745; color: white; }
+        .btn-success:hover { background: #218838; }
+        .btn-secondary { background: #6c757d; color: white; }
+        .btn-info { background: #17a2b8; color: white; }
+        .btn-info:hover { background: #138496; }
+        .btn-dark { background: #343a40; color: white; }
+        .btn-dark:hover { background: #23272b; }
+        .filter-section {
+            background: rgba(255,255,255,0.08); border-radius: 15px; padding: 20px;
+            backdrop-filter: blur(10px); border: 1px solid rgba(255,255,255,0.1);
+            margin-bottom: 25px;
+        }
+        .filter-title { color: #ff9933; font-size: 18px; margin-bottom: 15px; display: flex; align-items: center; gap: 10px; }
+        .filter-group { display: flex; gap: 20px; flex-wrap: wrap; margin-bottom: 20px; }
+        .filter-item { flex: 1; min-width: 250px; position: relative; }
+        .filter-item label { display: block; color: #ddd; font-size: 12px; margin-bottom: 5px; text-transform: uppercase; letter-spacing: 1px; }
+        .filter-item input, .filter-item select {
+            width: 100%; padding: 12px 15px; background: rgba(0,0,0,0.5);
+            border: 1px solid rgba(255,255,255,0.2); border-radius: 10px;
+            color: white; font-size: 14px;
+        }
+        .suggestions-dropdown {
+            position: absolute; top: 100%; left: 0; right: 0; background: #1a1a2e;
+            border: 1px solid rgba(255,255,255,0.2); border-radius: 10px;
+            max-height: 200px; overflow-y: auto; z-index: 1000; display: none;
+        }
+        .suggestion-item { padding: 10px 15px; cursor: pointer; color: white; border-bottom: 1px solid rgba(255,255,255,0.1); }
+        .suggestion-item:hover { background: rgba(255,153,51,0.2); }
+        .stats-bar { display: flex; gap: 15px; flex-wrap: wrap; margin-top: 15px; padding-top: 15px; border-top: 1px solid rgba(255,255,255,0.1); }
+        .stat-item { background: rgba(0,0,0,0.3); padding: 5px 12px; border-radius: 20px; font-size: 12px; color: #a0d6b0; }
+        .stat-item span { color: #ff9933; font-weight: bold; }
+        .summary-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 20px; margin-bottom: 25px; }
+        .card { background: rgba(255,255,255,0.08); border-radius: 15px; padding: 20px; backdrop-filter: blur(10px); border: 1px solid rgba(255,255,255,0.1); transition: transform 0.3s; }
+        .card:hover { transform: translateY(-5px); }
+        .card-title { color: #888; font-size: 12px; text-transform: uppercase; margin-bottom: 10px; }
+        .card-value { color: #ff9933; font-size: 28px; font-weight: bold; }
+        .details-section { background: rgba(255,255,255,0.08); border-radius: 15px; padding: 20px; backdrop-filter: blur(10px); border: 1px solid rgba(255,255,255,0.1); margin-top: 20px; }
+        .section-title { color: #ff9933; font-size: 18px; margin-bottom: 20px; padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.1); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
+        .info-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(350px, 1fr)); gap: 15px; }
+        .info-row { display: flex; padding: 10px 0; border-bottom: 1px solid rgba(255,255,255,0.05); }
+        .info-label { width: 180px; color: #888; font-size: 13px; }
+        .info-value { flex: 1; color: #fff; font-size: 13px; word-break: break-word; }
+        .meter-table, .maintenance-table { width: 100%; border-collapse: collapse; margin-top: 15px; }
+        .meter-table th, .meter-table td, .maintenance-table th, .maintenance-table td { padding: 12px; text-align: left; border-bottom: 1px solid rgba(255,255,255,0.1); }
+        .meter-table th, .maintenance-table th { color: #ff9933; font-weight: 600; font-size: 13px; }
+        .meter-table td, .maintenance-table td { color: #ddd; font-size: 12px; }
+        .status-active { color: #4caf50; font-weight: bold; }
+        .status-inactive { color: #f44336; font-weight: bold; }
+        .status-notcommissioned { color: #ff9800; font-weight: bold; }
+        .status-closed { color: #9e9e9e; font-weight: bold; }
+        .status-resolved { color: #4caf50; font-weight: bold; }
+        .status-pending { color: #ff9800; font-weight: bold; }
+        .status-notresolved { color: #f44336; font-weight: bold; }
+        .no-data { text-align: center; padding: 60px; color: #888; }
+        .table-view { overflow-x: auto; }
+        .data-table { width: 100%; border-collapse: collapse; }
+        .data-table th, .data-table td { padding: 12px; text-align: left; border-bottom: 1px solid rgba(255,255,255,0.1); }
+        .data-table th { color: #ff9933; font-weight: 600; }
+        .data-table tr { cursor: pointer; }
+        .data-table tr:hover { background: rgba(255,255,255,0.05); }
+        .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); z-index: 1000; justify-content: center; align-items: center; }
+        .modal-content { background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%); border-radius: 15px; padding: 30px; max-width: 800px; width: 90%; max-height: 85vh; overflow-y: auto; border: 1px solid rgba(255,255,255,0.2); }
+        .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.1); }
+        .modal-header h2 { color: #ff9933; }
+        .close-modal { background: none; border: none; color: white; font-size: 28px; cursor: pointer; }
+        .form-group { margin-bottom: 15px; }
+        .form-group label { display: block; color: #ddd; margin-bottom: 5px; font-size: 12px; }
+        .form-group input, .form-group select, .form-group textarea { width: 100%; padding: 10px; background: rgba(0,0,0,0.5); border: 1px solid rgba(255,255,255,0.2); border-radius: 8px; color: white; }
+        .form-actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 20px; }
+        .view-toggle { display: flex; gap: 10px; margin-bottom: 20px; }
+        .toggle-btn { padding: 8px 16px; background: rgba(255,255,255,0.1); border: none; border-radius: 8px; color: white; cursor: pointer; }
+        .toggle-btn.active { background: #ff9933; color: #003d1f; }
+        .sync-badge { font-size: 11px; color: #4caf50; margin-left: 10px; }
+        .warning-box { background: rgba(220, 53, 69, 0.2); border-left: 4px solid #dc3545; padding: 15px; margin-bottom: 20px; border-radius: 8px; }
+        .badge { background: #ff9933; color: #003d1f; padding: 2px 8px; border-radius: 12px; font-size: 11px; font-weight: bold; }
+        .format-hint { background: rgba(0,0,0,0.3); padding: 10px; border-radius: 8px; font-size: 11px; color: #aaa; margin-top: 10px; }
+        .radio-group { display: flex; align-items: center; gap: 20px; margin-bottom: 15px; }
+        .radio-group label { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+        .loading-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.7); z-index: 2000; display: flex; justify-content: center; align-items: center; color: white; font-size: 20px; flex-direction: column; gap: 15px; }
+        @media (max-width: 768px) {
+            .info-row { flex-direction: column; }
+            .info-label { width: 100%; margin-bottom: 5px; }
+            .filter-group { flex-direction: column; }
+            .section-title { flex-direction: column; align-items: flex-start; }
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <div class="header">
+        <div class="logo-section"><div class="logo">☁️</div><div class="logo-text"><h1>AGCL Cloud Management</h1><p>Live Sync | Total: <span id="totalCount">0</span> Consumers | Meters: <span id="meterCount">0</span> | Maintenance: <span id="maintenanceCount">0</span></p></div></div>
+        <div class="action-buttons">
+            <button class="btn btn-primary" onclick="openAddModal()">➕ Add Consumer</button>
+            <button class="btn btn-info" onclick="openAddMeterModal()">⚙️ Add Meter</button>
+            <button class="btn btn-success" onclick="importCSV()">📂 Import Consumer CSV</button>
+            <button class="btn btn-success" onclick="importMeterCSV()">📊 Import Meter CSV</button>
+            <button class="btn btn-dark" onclick="importMaintenanceCSV()">🔧 Import Maintenance CSV</button>
+            <button class="btn btn-warning" onclick="exportData()">📥 Export Data</button>
+            <button class="btn btn-primary" onclick="openImportAllModal()">📂 Import All Data</button>
+            <button class="btn btn-danger" onclick="resetAllData()">🗑️ Reset All Data</button>
+        </div>
+    </div>
+    <div class="filter-section">
+        <div class="filter-title">🔍 SEARCH CONSUMER <span class="sync-badge">🔄 Live Cloud Sync</span></div>
+        <div class="filter-group">
+            <div class="filter-item"><label>BP Number</label><input type="text" id="bpSearch" placeholder="Enter BP Number..."><div id="bpSuggestions" class="suggestions-dropdown"></div></div>
+            <div class="filter-item"><label>Consumer Name</label><input type="text" id="nameSearch" placeholder="Enter consumer name..."><div id="nameSuggestions" class="suggestions-dropdown"></div></div>
+            <div class="filter-item"><label>SCADA Tea Code</label><select id="teaCodeFilter"><option value="">-- Select Tea Code --</option></select></div>
+        </div>
+        <div class="filter-group"><div class="filter-item"><label>Quick Search</label><input type="text" id="quickSearch" placeholder="Search all fields..."></div></div>
+        <div class="stats-bar" id="statsBar"></div>
+    </div>
+    <div class="view-toggle"><button class="toggle-btn active" onclick="setView('detail')">📋 Detail View</button><button class="toggle-btn" onclick="setView('table')">📊 Table View</button></div>
+    <div id="dashboardContent"></div>
+</div>
+
+<!-- Modals -->
+<div id="consumerModal" class="modal"><div class="modal-content"><div class="modal-header"><h2 id="modalTitle">Add Consumer</h2><button class="close-modal" onclick="closeModal()">&times;</button></div>
+<form id="consumerForm" onsubmit="saveConsumer(event)"><input type="hidden" id="editIndex" value="-1"><div class="form-group"><label>BP Number</label><input type="text" id="bpNumber"></div><div class="form-group"><label>Consumer Name *</label><input type="text" id="consumerName" required></div><div class="form-group"><label>Email</label><input type="email" id="email"></div><div class="form-group"><label>Tea Code</label><input type="text" id="teaCode"></div><div class="form-group"><label>Grid</label><select id="grid"><option>Dibrugarh</option><option>Tinsukia</option><option>Jorhat</option><option>Golaghat</option><option>Moran</option><option>Sonari</option><option>Margherita</option></select></div><div class="form-group"><label>Purpose</label><input type="text" id="purpose"></div><div class="form-group"><label>Connection Type</label><select id="connectionType"><option>MFG</option><option>GEN</option></select></div><div class="form-group"><label>Customer Type</label><select id="customerType"><option>INDI</option><option>GRID</option></select></div><div class="form-group"><label>Meter Available</label><select id="meter"><option>YES</option><option>NO</option></select></div><div class="form-group"><label>SCADA</label><select id="scadaAvail"><option>Yes</option><option>NO</option></select></div><div class="form-group"><label>IPRS</label><select id="iprs"><option>YES</option><option>NO</option></select></div><div class="form-group"><label>Status</label><select id="status"><option>Active</option><option>INACTIVE</option><option>Closed</option><option>NOT COMMISSIONED</option></select></div><div class="form-group"><label>Contact</label><input type="text" id="contact"></div><div class="form-actions"><button type="button" class="btn btn-secondary" onclick="closeModal()">Cancel</button><button type="submit" class="btn btn-primary">Save</button></div></form></div></div>
+
+<div id="meterModal" class="modal"><div class="modal-content"><div class="modal-header"><h2>Add Meter</h2><button class="close-modal" onclick="closeMeterModal()">&times;</button></div>
+<form id="meterForm" onsubmit="saveMeter(event)"><input type="hidden" id="meterEditIndex" value="-1"><div class="form-group"><label>BP Number *</label><input type="text" id="meterBpNumber" required></div><div class="form-group"><label>Type</label><select id="meterType"><option>MFG</option><option>GS</option><option>DOMESTIC</option></select></div><div class="form-group"><label>Tea Garden Name</label><input type="text" id="teaGardenName"></div><div class="form-group"><label>Tea Code</label><input type="text" id="meterTeaCode"></div><div class="form-group"><label>Make and Model</label><input type="text" id="makeModel"></div><div class="form-group"><label>G Rating</label><input type="text" id="gRating"></div><div class="form-group"><label>Meter Model</label><input type="text" id="meterModel"></div><div class="form-group"><label>Turbine Serial No</label><input type="text" id="turbineSlNo"></div><div class="form-group"><label>EVC Serial No</label><input type="text" id="evcSlNo"></div><div class="form-actions"><button type="button" class="btn btn-secondary" onclick="closeMeterModal()">Cancel</button><button type="submit" class="btn btn-primary">Save</button></div></form></div></div>
+
+<div id="maintenanceModal" class="modal"><div class="modal-content"><div class="modal-header"><h2>Add Maintenance</h2><button class="close-modal" onclick="closeMaintenanceModal()">&times;</button></div>
+<form id="maintenanceForm" onsubmit="saveMaintenanceRecord(event)"><input type="hidden" id="maintenanceEditIndex" value="-1"><div class="form-group"><label>Date</label><input type="date" id="maintDate" required></div><div class="form-group"><label>Complain Number</label><input type="text" id="complainNumber"></div><div class="form-group"><label>BP Number</label><input type="text" id="maintBpNumber" required></div><div class="form-group"><label>Consumer Name</label><input type="text" id="maintConsumerName" readonly></div><div class="form-group"><label>Technician Name</label><input type="text" id="technicianName"></div><div class="form-group"><label>Meter Type</label><input type="text" id="maintMeterType"></div><div class="form-group"><label>Issue</label><textarea id="maintIssue" rows="2"></textarea></div><div class="form-group"><label>Task Performed</label><input type="text" id="maintTask"></div><div class="form-group"><label>Status</label><select id="maintStatus"><option>Resolved</option><option>Pending</option><option>Not Resolved</option><option>Partially Resolved</option><option>Others</option></select></div><div class="form-actions"><button type="button" class="btn btn-secondary" onclick="closeMaintenanceModal()">Cancel</button><button type="submit" class="btn btn-primary">Save</button></div></form></div></div>
+
+<div id="csvModal" class="modal"><div class="modal-content"><div class="modal-header"><h2 id="csvModalTitle">Import CSV</h2><button class="close-modal" onclick="closeCSVModal()">&times;</button></div><div class="form-group"><label>Select CSV</label><input type="file" id="csvFile" accept=".csv"><div id="csvFormatHint" class="format-hint"></div></div><div class="form-actions"><button class="btn btn-secondary" onclick="closeCSVModal()">Cancel</button><button class="btn btn-primary" onclick="processCSV()">Import</button></div></div></div>
+
+<div id="importAllModal" class="modal"><div class="modal-content"><div class="modal-header"><h2>Import All Data</h2><button class="close-modal" onclick="closeImportAllModal()">&times;</button></div><div class="warning-box">Import a complete backup CSV file (exported from this system).</div><div class="form-group"><label>Select CSV</label><input type="file" id="importAllFile" accept=".csv"></div><div class="radio-group"><label><input type="radio" name="importMode" value="merge" checked> Merge</label><label><input type="radio" name="importMode" value="replace"> Replace All</label></div><div class="form-actions"><button class="btn btn-secondary" onclick="closeImportAllModal()">Cancel</button><button class="btn btn-primary" onclick="importAllData()">Import</button></div></div></div>
+
+<div id="resetConfirmModal" class="modal"><div class="modal-content"><div class="modal-header"><h2>Reset All Data</h2><button class="close-modal" onclick="closeResetModal()">&times;</button></div><div class="warning-box"><strong>⚠️ This will delete ALL cloud data permanently!</strong></div><div class="form-group"><label>Type "CONFIRM RESET"</label><input type="text" id="resetConfirmInput"></div><div class="form-actions"><button class="btn btn-secondary" onclick="closeResetModal()">Cancel</button><button class="btn btn-danger" onclick="executeHardReset()">Delete Everything</button></div></div></div>
+
+<script>
+    // ==================== FIREBASE CONFIGURATION (YOUR ACTUAL CONFIG) ====================
+    const firebaseConfig = {
+        apiKey: "AIzaSyCgm6n69jXhnJikQbGrV3DEWvrJ3HevYfM",
+        authDomain: "my-agclconsumer.firebaseapp.com",
+        projectId: "my-agclconsumer",
+        storageBucket: "my-agclconsumer.firebasestorage.app",
+        messagingSenderId: "150212419284",
+        appId: "1:150212419284:web:b85a7cb642e6e96e196541",
+        measurementId: "G-QBH7D7NQHE"
+    };
+    
+    // Initialize Firebase
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.firestore();
+    
+    // Collections
+    const consumersCol = db.collection("consumers");
+    const metersCol = db.collection("meters");
+    const maintenanceCol = db.collection("maintenance");
+    
+    // Global data arrays
+    let consumerData = [];
+    let meterData = [];
+    let maintenanceRecords = [];
+    let currentView = 'detail';
+    let isUpdating = false;
+    let pendingCSVType = 'consumer';
+    let unsubscribeConsumers = null, unsubscribeMeters = null, unsubscribeMaintenance = null;
+    
+    // ==================== REAL-TIME LISTENERS ====================
+    function startRealtimeListeners() {
+        if (unsubscribeConsumers) unsubscribeConsumers();
+        if (unsubscribeMeters) unsubscribeMeters();
+        if (unsubscribeMaintenance) unsubscribeMaintenance();
+        
+        unsubscribeConsumers = consumersCol.onSnapshot(snapshot => {
+            consumerData = [];
+            snapshot.forEach(doc => {
+                consumerData.push({ id: doc.id, ...doc.data() });
+            });
+            updateTeaCodeDropdown();
+            updateTotalCount();
+            filterAndDisplay();
+        }, error => console.error("Consumers listener error:", error));
+        
+        unsubscribeMeters = metersCol.onSnapshot(snapshot => {
+            meterData = [];
+            snapshot.forEach(doc => {
+                meterData.push({ id: doc.id, ...doc.data() });
+            });
+            updateTotalCount();
+            filterAndDisplay();
+        }, error => console.error("Meters listener error:", error));
+        
+        unsubscribeMaintenance = maintenanceCol.onSnapshot(snapshot => {
+            maintenanceRecords = [];
+            snapshot.forEach(doc => {
+                maintenanceRecords.push({ id: doc.id, ...doc.data() });
+            });
+            maintenanceRecords.sort((a,b) => new Date(b.date) - new Date(a.date));
+            updateTotalCount();
+            filterAndDisplay();
+        }, error => console.error("Maintenance listener error:", error));
+    }
+    
+    // ==================== HELPER FUNCTIONS ====================
+    function getMaintenanceHistory(bpNumber) {
+        return maintenanceRecords.filter(r => r.bp_number === bpNumber).sort((a,b) => new Date(b.date) - new Date(a.date));
+    }
+    
+    function getMeterDetails(bpNumber) {
+        return meterData.filter(m => m.bp_number === bpNumber);
+    }
+    
+    function renderMaintenanceTable(bpNumber) {
+        const records = getMaintenanceHistory(bpNumber);
+        if (!records.length) {
+            return `<div style="display:flex;justify-content:space-between;margin-bottom:15px;"><div class="section-title">🔧 Maintenance History</div><button class="btn btn-dark" onclick="openAddMaintenanceModalWithBP('${bpNumber}')">➕ Add Record</button></div><div class="no-data">No records</div>`;
+        }
+        let html = `<div style="display:flex;justify-content:space-between;margin-bottom:15px;"><div class="section-title">🔧 Maintenance History</div><button class="btn btn-dark" onclick="openAddMaintenanceModalWithBP('${bpNumber}')">➕ Add Record</button></div><table class="maintenance-table"><thead><tr><th>Date</th><th>Complain</th><th>Technician</th><th>Meter Type</th><th>Issue</th><th>Task</th><th>Status</th><th>Actions</th></tr></thead><tbody>`;
+        records.forEach(rec => {
+            let statusClass = rec.status === 'Resolved' ? 'status-resolved' : (rec.status === 'Pending' ? 'status-pending' : 'status-notresolved');
+            html += `<tr>
+                <td>${rec.date || '-'}</td>
+                <td>${rec.complain_number || '-'}</td>
+                <td>${rec.technician_name || '-'}</td>
+                <td>${rec.meter_type || '-'}</td>
+                <td>${rec.issue || '-'}</td>
+                <td>${rec.task_performed || '-'}</td>
+                <td class="${statusClass}">${rec.status || '-'}</td>
+                <td><span style="cursor:pointer;margin-right:10px;" onclick="editMaintenanceRecord('${rec.id}')">✏️</span><span style="cursor:pointer;" onclick="deleteMaintenanceRecord('${rec.id}')">🗑️</span></td>
+            </tr>`;
+        });
+        html += `</tbody></table>`;
+        return html;
+    }
+    
+    function renderMeterTable(meters, bpNumber) {
+        if (!meters.length) return `<div style="display:flex;justify-content:space-between;margin-bottom:15px;"><div class="section-title">⚙️ Meters</div><button class="btn btn-info" onclick="openAddMeterModalWithBP('${bpNumber}')">➕ Add Meter</button></div><div class="no-data">No meters</div>`;
+        let html = `<div style="display:flex;justify-content:space-between;margin-bottom:15px;"><div class="section-title">⚙️ Meters</div><button class="btn btn-info" onclick="openAddMeterModalWithBP('${bpNumber}')">➕ Add Meter</button></div><table class="meter-table"><thead><tr><th>Type</th><th>Tea Garden</th><th>Make/Model</th><th>Turbine Sl No</th><th>EVC Sl No</th><th>Actions</th></tr></thead><tbody>`;
+        meters.forEach(m => {
+            html += `<tr>
+                <td>${m.type || '-'}</td>
+                <td>${m.tea_garden_name || '-'}</td>
+                <td>${m.make_model || '-'}</td>
+                <td>${m.turbine_sl_no || '-'}</td>
+                <td>${m.evc_sl_no || '-'}</td>
+                <td><span style="cursor:pointer;margin-right:10px;" onclick="editMeter('${m.id}')">✏️</span><span style="cursor:pointer;" onclick="deleteMeter('${m.id}')">🗑️</span></td>
+            </tr>`;
+        });
+        html += `</tbody></table>`;
+        return html;
+    }
+    
+    function renderDetailView(consumer) {
+        if (!consumer) return '<div class="no-data">👈 Select a consumer</div>';
+        const meters = getMeterDetails(consumer.bp_number);
+        const maintRecords = getMaintenanceHistory(consumer.bp_number);
+        const lastMaint = maintRecords.length ? maintRecords[0].date : 'Never';
+        return `<div class="summary-cards">
+            <div class="card"><div class="card-title">BP Number</div><div class="card-value">${consumer.bp_number || '-'}</div></div>
+            <div class="card"><div class="card-title">Tea Code</div><div class="card-value">${consumer.tea_code || '-'}</div></div>
+            <div class="card"><div class="card-title">Status</div><div class="card-value">${consumer.status || 'Active'}</div></div>
+            <div class="card"><div class="card-title">Last Maintenance</div><div class="card-value">${lastMaint}</div></div>
+            <div class="card"><div class="card-title">Breakdowns</div><div class="card-value">${maintRecords.length}</div></div>
+        </div>
+        <div class="details-section"><div class="section-title">📋 Consumer Information<div><button class="btn btn-warning" onclick="openEditModal('${consumer.id}')">✏️ Edit</button><button class="btn btn-danger" onclick="deleteConsumer('${consumer.id}')">🗑️ Delete</button></div></div>
+        <div class="info-grid"><div class="info-row"><div class="info-label">Name:</div><div class="info-value">${consumer.name || '-'}</div></div><div class="info-row"><div class="info-label">Email:</div><div class="info-value">${consumer.email || '-'}</div></div><div class="info-row"><div class="info-label">Grid:</div><div class="info-value">${consumer.grid || '-'}</div></div><div class="info-row"><div class="info-label">Contact:</div><div class="info-value">${consumer.contact || '-'}</div></div><div class="info-row"><div class="info-label">Purpose:</div><div class="info-value">${consumer.purpose || '-'}</div></div><div class="info-row"><div class="info-label">Connection Type:</div><div class="info-value">${consumer.connection_type || '-'}</div></div><div class="info-row"><div class="info-label">Customer Type:</div><div class="info-value">${consumer.customer_type || '-'}</div></div><div class="info-row"><div class="info-label">Meter Available:</div><div class="info-value">${consumer.meter || '-'}</div></div><div class="info-row"><div class="info-label">SCADA:</div><div class="info-value">${consumer.scada_availability || '-'}</div></div><div class="info-row"><div class="info-label">IPRS:</div><div class="info-value">${consumer.iprs || '-'}</div></div></div></div>
+        <div class="details-section">${renderMeterTable(meters, consumer.bp_number)}</div>
+        <div class="details-section">${renderMaintenanceTable(consumer.bp_number)}</div>`;
+    }
+    
+    function renderTableView(consumers) {
+        if (!consumers.length) return '<div class="no-data">No consumers</div>';
+        return `<div class="details-section"><div class="section-title">📊 Consumer List</div><table class="data-table"><thead><tr><th>BP</th><th>Name</th><th>Tea Code</th><th>Grid</th><th>Status</th><th>Meters</th><th>Breakdowns</th><th>Last Maint</th><th>Actions</th></tr></thead><tbody>${
+            consumers.map(c => {
+                const meterCount = getMeterDetails(c.bp_number).length;
+                const history = getMaintenanceHistory(c.bp_number);
+                const lastDate = history.length ? history[0].date : '-';
+                return `<tr onclick="selectConsumerFromTable('${c.id}')">
+                    <td>${c.bp_number || '-'}</td>
+                    <td style="color:#ff9933;">${c.name || '-'}</td>
+                    <td>${c.tea_code || '-'}</td>
+                    <td>${c.grid || '-'}</td>
+                    <td>${c.status || 'Active'}</td>
+                    <td>${meterCount}</td>
+                    <td><span class="badge">${history.length}</span></td>
+                    <td>${lastDate}</td>
+                    <td onclick="event.stopPropagation()">
+                        <span onclick="openEditModal('${c.id}')">✏️</span>
+                        <span onclick="deleteConsumer('${c.id}')">🗑️</span>
+                        <span onclick="openAddMeterModalWithBP('${c.bp_number}')">⚙️</span>
+                        <span onclick="openAddMaintenanceModalWithBP('${c.bp_number}')">🔧</span>
+                    </td>
+                </tr>`;
+            }).join('')
+        }</tbody></table></div>`;
+    }
+    
+    function selectConsumerFromTable(consumerId) {
+        const consumer = consumerData.find(c => c.id === consumerId);
+        if (consumer) {
+            document.getElementById('bpSearch').value = consumer.bp_number;
+            document.getElementById('nameSearch').value = consumer.name;
+            document.getElementById('teaCodeFilter').value = consumer.tea_code || '';
+            if (currentView !== 'detail') setView('detail');
+            filterAndDisplay();
+        }
+    }
+    
+    function filterData() {
+        let filtered = consumerData;
+        const bp = document.getElementById('bpSearch').value;
+        const name = document.getElementById('nameSearch').value;
+        const tea = document.getElementById('teaCodeFilter').value;
+        const quick = document.getElementById('quickSearch').value.toLowerCase();
+        if(bp) filtered = filtered.filter(c => c.bp_number === bp);
+        else if(name) filtered = filtered.filter(c => c.name === name);
+        else if(tea) filtered = filtered.filter(c => c.tea_code === tea);
+        else if(quick) filtered = filtered.filter(c => (c.name||'').toLowerCase().includes(quick) || (c.bp_number||'').includes(quick) || (c.tea_code||'').toLowerCase().includes(quick));
+        return filtered;
+    }
+    
+    function updateStatsBar(filtered) {
+        const active = consumerData.filter(c => c.status === 'Active').length;
+        const pendingMaint = maintenanceRecords.filter(r => r.status === 'Pending').length;
+        document.getElementById('statsBar').innerHTML = `<div class="stat-item">📊 Consumers: <span>${consumerData.length}</span></div><div class="stat-item">✅ Active: <span>${active}</span></div><div class="stat-item">⚙️ Meters: <span>${meterData.length}</span></div><div class="stat-item">🔧 Maintenance: <span>${maintenanceRecords.length}</span></div><div class="stat-item">⏳ Pending: <span>${pendingMaint}</span></div>${filtered.length !== consumerData.length ? `<div class="stat-item">🔍 Filtered: <span>${filtered.length}</span></div>` : ''}`;
+        document.getElementById('meterCount').innerText = meterData.length;
+        document.getElementById('maintenanceCount').innerText = maintenanceRecords.length;
+        document.getElementById('totalCount').innerText = consumerData.length;
+    }
+    
+    function updateTotalCount() {
+        document.getElementById('totalCount').innerText = consumerData.length;
+        document.getElementById('meterCount').innerText = meterData.length;
+        document.getElementById('maintenanceCount').innerText = maintenanceRecords.length;
+    }
+    
+    function updateTeaCodeDropdown() {
+        const codes = [...new Set(consumerData.map(c => c.tea_code).filter(t => t))];
+        codes.sort();
+        const select = document.getElementById('teaCodeFilter');
+        select.innerHTML = '<option value="">-- Select Tea Code --</option>';
+        codes.forEach(code => { const opt = document.createElement('option'); opt.value = code; opt.textContent = code; select.appendChild(opt); });
+    }
+    
+    function filterAndDisplay() {
+        const filtered = filterData();
+        updateStatsBar(filtered);
+        const firstMatch = filtered.length ? filtered[0] : null;
+        document.getElementById('dashboardContent').innerHTML = currentView === 'detail' ? renderDetailView(firstMatch) : renderTableView(filtered);
+    }
+    
+    function setView(view) { currentView = view; filterAndDisplay(); }
+    
+    // ==================== CRUD OPERATIONS (Firestore) ====================
+    async function saveConsumer(e) {
+        e.preventDefault();
+        const id = document.getElementById('editIndex').value;
+        const consumer = {
+            bp_number: document.getElementById('bpNumber').value,
+            name: document.getElementById('consumerName').value,
+            email: document.getElementById('email').value,
+            tea_code: document.getElementById('teaCode').value,
+            grid: document.getElementById('grid').value,
+            purpose: document.getElementById('purpose').value,
+            connection_type: document.getElementById('connectionType').value,
+            customer_type: document.getElementById('customerType').value,
+            meter: document.getElementById('meter').value,
+            scada_availability: document.getElementById('scadaAvail').value,
+            iprs: document.getElementById('iprs').value,
+            status: document.getElementById('status').value,
+            contact: document.getElementById('contact').value
+        };
+        if (id && id !== '-1') await consumersCol.doc(id).update(consumer);
+        else await consumersCol.add(consumer);
+        closeModal();
+    }
+    
+    async function deleteConsumer(consumerId) {
+        if (confirm('Delete consumer? Related meters and maintenance will remain (orphaned).')) {
+            await consumersCol.doc(consumerId).delete();
+        }
+    }
+    
+    async function saveMeter(e) {
+        e.preventDefault();
+        const id = document.getElementById('meterEditIndex').value;
+        const meter = {
+            bp_number: document.getElementById('meterBpNumber').value,
+            type: document.getElementById('meterType').value,
+            tea_garden_name: document.getElementById('teaGardenName').value,
+            tea_code: document.getElementById('meterTeaCode').value,
+            make_model: document.getElementById('makeModel').value,
+            g_rating: document.getElementById('gRating').value,
+            meter_model: document.getElementById('meterModel').value,
+            turbine_sl_no: document.getElementById('turbineSlNo').value,
+            evc_sl_no: document.getElementById('evcSlNo').value
+        };
+        if (id && id !== '-1') await metersCol.doc(id).update(meter);
+        else await metersCol.add(meter);
+        closeMeterModal();
+    }
+    
+    async function deleteMeter(meterId) {
+        if (confirm('Delete meter?')) await metersCol.doc(meterId).delete();
+    }
+    
+    async function saveMaintenanceRecord(e) {
+        e.preventDefault();
+        const id = document.getElementById('maintenanceEditIndex').value;
+        const record = {
+            date: document.getElementById('maintDate').value,
+            complain_number: document.getElementById('complainNumber').value,
+            bp_number: document.getElementById('maintBpNumber').value,
+            consumer_name: document.getElementById('maintConsumerName').value,
+            technician_name: document.getElementById('technicianName').value,
+            meter_type: document.getElementById('maintMeterType').value,
+            issue: document.getElementById('maintIssue').value,
+            task_performed: document.getElementById('maintTask').value,
+            status: document.getElementById('maintStatus').value
+        };
+        if (id && id !== '-1') await maintenanceCol.doc(id).update(record);
+        else await maintenanceCol.add(record);
+        closeMaintenanceModal();
+    }
+    
+    async function deleteMaintenanceRecord(recordId) {
+        if (confirm('Delete maintenance record?')) await maintenanceCol.doc(recordId).delete();
+    }
+    
+    // Modal helpers
+    function openAddModal() { document.getElementById('editIndex').value = '-1'; document.getElementById('consumerForm').reset(); document.getElementById('consumerModal').style.display = 'flex'; }
+    function closeModal() { document.getElementById('consumerModal').style.display = 'none'; }
+    function openAddMeterModal() { document.getElementById('meterEditIndex').value = '-1'; document.getElementById('meterForm').reset(); document.getElementById('meterModal').style.display = 'flex'; }
+    function closeMeterModal() { document.getElementById('meterModal').style.display = 'none'; }
+    function openAddMaintenanceModal() { document.getElementById('maintenanceEditIndex').value = '-1'; document.getElementById('maintenanceForm').reset(); document.getElementById('maintenanceModal').style.display = 'flex'; }
+    function closeMaintenanceModal() { document.getElementById('maintenanceModal').style.display = 'none'; }
+    function openAddMaintenanceModalWithBP(bp) { openAddMaintenanceModal(); document.getElementById('maintBpNumber').value = bp; const consumer = consumerData.find(c => c.bp_number === bp); if(consumer) document.getElementById('maintConsumerName').value = consumer.name; }
+    function openAddMeterModalWithBP(bp) { openAddMeterModal(); document.getElementById('meterBpNumber').value = bp; }
+    async function openEditModal(consumerId) {
+        const consumer = consumerData.find(c => c.id === consumerId);
+        if (!consumer) return;
+        document.getElementById('editIndex').value = consumerId;
+        document.getElementById('bpNumber').value = consumer.bp_number || '';
+        document.getElementById('consumerName').value = consumer.name || '';
+        document.getElementById('email').value = consumer.email || '';
+        document.getElementById('teaCode').value = consumer.tea_code || '';
+        document.getElementById('grid').value = consumer.grid || '';
+        document.getElementById('purpose').value = consumer.purpose || '';
+        document.getElementById('connectionType').value = consumer.connection_type || 'MFG';
+        document.getElementById('customerType').value = consumer.customer_type || 'INDI';
+        document.getElementById('meter').value = consumer.meter || 'YES';
+        document.getElementById('scadaAvail').value = consumer.scada_availability || '';
+        document.getElementById('iprs').value = consumer.iprs || 'YES';
+        document.getElementById('status').value = consumer.status || 'Active';
+        document.getElementById('contact').value = consumer.contact || '';
+        document.getElementById('consumerModal').style.display = 'flex';
+    }
+    async function editMeter(meterId) {
+        const meter = meterData.find(m => m.id === meterId);
+        if (!meter) return;
+        document.getElementById('meterEditIndex').value = meterId;
+        document.getElementById('meterBpNumber').value = meter.bp_number || '';
+        document.getElementById('meterType').value = meter.type || 'MFG';
+        document.getElementById('teaGardenName').value = meter.tea_garden_name || '';
+        document.getElementById('meterTeaCode').value = meter.tea_code || '';
+        document.getElementById('makeModel').value = meter.make_model || '';
+        document.getElementById('gRating').value = meter.g_rating || '';
+        document.getElementById('meterModel').value = meter.meter_model || '';
+        document.getElementById('turbineSlNo').value = meter.turbine_sl_no || '';
+        document.getElementById('evcSlNo').value = meter.evc_sl_no || '';
+        document.getElementById('meterModal').style.display = 'flex';
+    }
+    async function editMaintenanceRecord(recordId) {
+        const rec = maintenanceRecords.find(r => r.id === recordId);
+        if (!rec) return;
+        document.getElementById('maintenanceEditIndex').value = recordId;
+        document.getElementById('maintDate').value = rec.date;
+        document.getElementById('complainNumber').value = rec.complain_number || '';
+        document.getElementById('maintBpNumber').value = rec.bp_number;
+        document.getElementById('maintConsumerName').value = rec.consumer_name || '';
+        document.getElementById('technicianName').value = rec.technician_name || '';
+        document.getElementById('maintMeterType').value = rec.meter_type || '';
+        document.getElementById('maintIssue').value = rec.issue || '';
+        document.getElementById('maintTask').value = rec.task_performed || '';
+        document.getElementById('maintStatus').value = rec.status || 'Resolved';
+        document.getElementById('maintenanceModal').style.display = 'flex';
+    }
+    
+    // ==================== CSV IMPORT/EXPORT ====================
+    function importCSV() { pendingCSVType = 'consumer'; document.getElementById('csvModalTitle').innerText = 'Import Consumer CSV'; document.getElementById('csvFormatHint').innerHTML = 'BP,Name,Email,Tea Code,Grid,Purpose,Conn Type,Cust Type,Meter,SCADA,IPRS,Status,Contact'; document.getElementById('csvModal').style.display = 'flex'; }
+    function importMeterCSV() { pendingCSVType = 'meter'; document.getElementById('csvModalTitle').innerText = 'Import Meter CSV'; document.getElementById('csvFormatHint').innerHTML = 'BP,Type,Tea Garden,Tea Code,Make/Model,G Rating,Meter Model,Turbine Sl No,EVC Sl No'; document.getElementById('csvModal').style.display = 'flex'; }
+    function importMaintenanceCSV() { pendingCSVType = 'maintenance'; document.getElementById('csvModalTitle').innerText = 'Import Maintenance CSV'; document.getElementById('csvFormatHint').innerHTML = 'Date,Complain,BP,Consumer Name,Technician,Meter Type,Issue,Task,Status'; document.getElementById('csvModal').style.display = 'flex'; }
+    function processCSV() {
+        const file = document.getElementById('csvFile').files[0];
+        if (!file) { alert('Select file'); return; }
+        const reader = new FileReader();
+        reader.onload = async function(e) {
+            const lines = e.target.result.split('\n');
+            let count = 0;
+            if (pendingCSVType === 'consumer') {
+                for (let i=1; i<lines.length; i++) {
+                    const cols = lines[i].split(',');
+                    if (cols.length>=2 && cols[1] && cols[1].trim()) {
+                        const newC = { bp_number: cols[0].trim(), name: cols[1].trim(), email: cols[2]?.trim() || '', tea_code: cols[3]?.trim() || '', grid: cols[4]?.trim() || '', purpose: cols[5]?.trim() || '', connection_type: cols[6]?.trim() || 'MFG', customer_type: cols[7]?.trim() || 'INDI', meter: cols[8]?.trim() || 'YES', scada_availability: cols[9]?.trim() || '', iprs: cols[10]?.trim() || 'YES', status: cols[11]?.trim() || 'Active', contact: cols[12]?.trim() || '' };
+                        await consumersCol.add(newC);
+                        count++;
+                    }
+                }
+                alert(`Imported ${count} consumers`);
+            } else if (pendingCSVType === 'meter') {
+                for (let i=1; i<lines.length; i++) {
+                    const cols = lines[i].split(',');
+                    if (cols.length>=2 && cols[0] && cols[0].trim()) {
+                        const newM = { bp_number: cols[0].trim(), type: cols[1]?.trim() || 'MFG', tea_garden_name: cols[2]?.trim() || '', tea_code: cols[3]?.trim() || '', make_model: cols[4]?.trim() || '', g_rating: cols[5]?.trim() || '', meter_model: cols[6]?.trim() || '', turbine_sl_no: cols[7]?.trim() || '', evc_sl_no: cols[8]?.trim() || '' };
+                        await metersCol.add(newM);
+                        count++;
+                    }
+                }
+                alert(`Imported ${count} meters`);
+            } else if (pendingCSVType === 'maintenance') {
+                for (let i=1; i<lines.length; i++) {
+                    const cols = lines[i].split(',');
+                    if (cols.length>=5 && cols[2] && cols[2].trim()) {
+                        const newMaint = { date: cols[0].trim(), complain_number: cols[1]?.trim() || '', bp_number: cols[2].trim(), consumer_name: cols[3]?.trim() || '', technician_name: cols[4]?.trim() || '', meter_type: cols[5]?.trim() || '', issue: cols[6]?.trim() || '', task_performed: cols[7]?.trim() || '', status: cols[8]?.trim() || 'Pending' };
+                        await maintenanceCol.add(newMaint);
+                        count++;
+                    }
+                }
+                alert(`Imported ${count} maintenance records`);
+            }
+            closeCSVModal();
+        };
+        reader.readAsText(file);
+    }
+    function closeCSVModal() { document.getElementById('csvModal').style.display = 'none'; document.getElementById('csvFile').value = ''; }
+    
+    function exportData() {
+        const headersC = ['BP','Name','Email','Tea Code','Grid','Purpose','Conn Type','Cust Type','Meter','SCADA','IPRS','Status','Contact'];
+        const rowsC = consumerData.map(c => [c.bp_number, c.name, c.email, c.tea_code, c.grid, c.purpose, c.connection_type, c.customer_type, c.meter, c.scada_availability, c.iprs, c.status, c.contact]);
+        const csvC = [headersC, ...rowsC].map(r => r.join(',')).join('\n');
+        const headersM = ['BP','Type','Tea Garden','Tea Code','Make/Model','G Rating','Meter Model','Turbine Sl No','EVC Sl No'];
+        const rowsM = meterData.map(m => [m.bp_number, m.type, m.tea_garden_name, m.tea_code, m.make_model, m.g_rating, m.meter_model, m.turbine_sl_no, m.evc_sl_no]);
+        const csvM = [headersM, ...rowsM].map(r => r.join(',')).join('\n');
+        const headersMain = ['Date','Complain','BP','Consumer Name','Technician','Meter Type','Issue','Task','Status'];
+        const rowsMain = maintenanceRecords.map(r => [r.date, r.complain_number, r.bp_number, r.consumer_name, r.technician_name, r.meter_type, r.issue, r.task_performed, r.status]);
+        const csvMain = [headersMain, ...rowsMain].map(r => r.join(',')).join('\n');
+        const combined = `# CONSUMER DATA\n${csvC}\n\n# METER DATA\n${csvM}\n\n# MAINTENANCE DATA\n${csvMain}`;
+        const blob = new Blob([combined], {type: 'text/csv'});
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `agcl_cloud_backup_${new Date().toISOString().split('T')[0]}.csv`;
+        a.click();
+        URL.revokeObjectURL(a.href);
+        alert('Data exported successfully!');
+    }
+    
+    async function openImportAllModal() { document.getElementById('importAllModal').style.display = 'flex'; document.getElementById('importAllFile').value = ''; }
+    function closeImportAllModal() { document.getElementById('importAllModal').style.display = 'none'; }
+    async function importAllData() {
+        const file = document.getElementById('importAllFile').files[0];
+        if (!file) { alert('Select file'); return; }
+        const mode = document.querySelector('input[name="importMode"]:checked').value;
+        const reader = new FileReader();
+        reader.onload = async function(e) {
+            const content = e.target.result;
+            const consumerMatch = content.match(/# CONSUMER DATA\n([\s\S]*?)(?=\n\n#|$)/);
+            const meterMatch = content.match(/# METER DATA\n([\s\S]*?)(?=\n\n#|$)/);
+            const maintMatch = content.match(/# MAINTENANCE DATA\n([\s\S]*?)(?=\n\n#|$)/);
+            if (mode === 'replace') {
+                const consumersSnap = await consumersCol.get(); for (let doc of consumersSnap.docs) await doc.ref.delete();
+                const metersSnap = await metersCol.get(); for (let doc of metersSnap.docs) await doc.ref.delete();
+                const maintSnap = await maintenanceCol.get(); for (let doc of maintSnap.docs) await doc.ref.delete();
+            }
+            if (consumerMatch) {
+                const lines = consumerMatch[1].trim().split('\n');
+                for (let i=1; i<lines.length; i++) {
+                    const cols = lines[i].split(',');
+                    if (cols.length>=2 && cols[1] && cols[1].trim()) {
+                        await consumersCol.add({ bp_number: cols[0].trim(), name: cols[1].trim(), email: cols[2]?.trim() || '', tea_code: cols[3]?.trim() || '', grid: cols[4]?.trim() || '', purpose: cols[5]?.trim() || '', connection_type: cols[6]?.trim() || 'MFG', customer_type: cols[7]?.trim() || 'INDI', meter: cols[8]?.trim() || 'YES', scada_availability: cols[9]?.trim() || '', iprs: cols[10]?.trim() || 'YES', status: cols[11]?.trim() || 'Active', contact: cols[12]?.trim() || '' });
+                    }
+                }
+            }
+            if (meterMatch) {
+                const lines = meterMatch[1].trim().split('\n');
+                for (let i=1; i<lines.length; i++) {
+                    const cols = lines[i].split(',');
+                    if (cols.length>=2 && cols[0] && cols[0].trim()) {
+                        await metersCol.add({ bp_number: cols[0].trim(), type: cols[1]?.trim() || 'MFG', tea_garden_name: cols[2]?.trim() || '', tea_code: cols[3]?.trim() || '', make_model: cols[4]?.trim() || '', g_rating: cols[5]?.trim() || '', meter_model: cols[6]?.trim() || '', turbine_sl_no: cols[7]?.trim() || '', evc_sl_no: cols[8]?.trim() || '' });
+                    }
+                }
+            }
+            if (maintMatch) {
+                const lines = maintMatch[1].trim().split('\n');
+                for (let i=1; i<lines.length; i++) {
+                    const cols = lines[i].split(',');
+                    if (cols.length>=5 && cols[2] && cols[2].trim()) {
+                        await maintenanceCol.add({ date: cols[0].trim(), complain_number: cols[1]?.trim() || '', bp_number: cols[2].trim(), consumer_name: cols[3]?.trim() || '', technician_name: cols[4]?.trim() || '', meter_type: cols[5]?.trim() || '', issue: cols[6]?.trim() || '', task_performed: cols[7]?.trim() || '', status: cols[8]?.trim() || 'Pending' });
+                    }
+                }
+            }
+            alert('Import completed');
+            closeImportAllModal();
+        };
+        reader.readAsText(file);
+    }
+    
+    async function resetAllData() { document.getElementById('resetConfirmModal').style.display = 'flex'; }
+    function closeResetModal() { document.getElementById('resetConfirmModal').style.display = 'none'; }
+    async function executeHardReset() {
+        const confirmText = document.getElementById('resetConfirmInput').value;
+        if (confirmText !== "CONFIRM RESET") { alert('Type CONFIRM RESET'); return; }
+        const consumersSnap = await consumersCol.get(); for (let doc of consumersSnap.docs) await doc.ref.delete();
+        const metersSnap = await metersCol.get(); for (let doc of metersSnap.docs) await doc.ref.delete();
+        const maintSnap = await maintenanceCol.get(); for (let doc of maintSnap.docs) await doc.ref.delete();
+        closeResetModal();
+        alert('All cloud data deleted');
+    }
+    
+    // Auto-suggest and event listeners
+    function setupAutoSuggest() {
+        const bpInput = document.getElementById('bpSearch');
+        bpInput.addEventListener('input', function() {
+            const val = this.value.toLowerCase();
+            const suggestions = consumerData.filter(c => c.bp_number && c.bp_number.toLowerCase().includes(val)).slice(0,10);
+            const container = document.getElementById('bpSuggestions');
+            if (suggestions.length && val) {
+                container.innerHTML = suggestions.map(s => `<div class="suggestion-item" onclick="selectSuggestion('bp_number','${s.bp_number}')">${s.bp_number} - ${s.name}</div>`).join('');
+                container.style.display = 'block';
+            } else container.style.display = 'none';
+        });
+        document.addEventListener('click', (e) => { if (!e.target.closest('.filter-item')) document.querySelectorAll('.suggestions-dropdown').forEach(d => d.style.display = 'none'); });
+    }
+    function selectSuggestion(field, value) {
+        if (field === 'bp_number') {
+            const consumer = consumerData.find(c => c.bp_number === value);
+            if (consumer) {
+                document.getElementById('bpSearch').value = value;
+                document.getElementById('nameSearch').value = consumer.name;
+                document.getElementById('teaCodeFilter').value = consumer.tea_code || '';
+                filterAndDisplay();
+            }
+        }
+        document.querySelectorAll('.suggestions-dropdown').forEach(d => d.style.display = 'none');
+    }
+    
+    document.getElementById('quickSearch').addEventListener('input', filterAndDisplay);
+    document.getElementById('bpSearch').addEventListener('input', filterAndDisplay);
+    document.getElementById('nameSearch').addEventListener('input', filterAndDisplay);
+    document.getElementById('teaCodeFilter').addEventListener('change', filterAndDisplay);
+    document.getElementById('maintBpNumber').addEventListener('change', function() {
+        const consumer = consumerData.find(c => c.bp_number === this.value);
+        if (consumer) document.getElementById('maintConsumerName').value = consumer.name;
+    });
+    
+    startRealtimeListeners();
+    setupAutoSuggest();
+</script>
+</body>
+</html>
